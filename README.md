@@ -1,203 +1,89 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HAY Cafe POS — Algorithm Flowchart</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
-    header {
-      padding: 14px 20px;
-      background: #1e293b;
-      border-bottom: 1px solid #334155;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    header h1 {
-      margin: 0;
-      font-size: 1.1rem;
-      color: #f8fafc;
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    button {
-      background: #0f172a;
-      color: #cbd5e1;
-      border: 1px solid #475569;
-      border-radius: 6px;
-      padding: 6px 11px;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    button.active {
-      background: #0284c7;
-      border-color: #38bdf8;
-      color: #ffffff;
-      font-weight: 600;
-    }
-    .workspace {
-      display: grid;
-      grid-template-columns: 1fr 310px;
-      flex: 1;
-      min-height: 520px;
-    }
-    @media (max-width: 860px) {
-      .workspace { grid-template-columns: 1fr; }
-    }
-    .canvas-wrap {
-      position: relative;
-      overflow: auto;
-      padding: 16px;
-    }
-    svg {
-      display: block;
-      background: #0b1120;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-    }
-    aside {
-      background: #1e293b;
-      border-left: 1px solid #334155;
-      padding: 16px;
-    }
-    aside h2 {
-      margin: 0 0 8px;
-      font-size: 0.98rem;
-      color: #38bdf8;
-    }
-    aside p {
-      margin: 0 0 12px;
-      font-size: 0.86rem;
-      line-height: 1.45;
-      color: #cbd5e1;
-    }
-    .badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      color: #93c5fd;
-      margin-bottom: 10px;
-    }
-    .legend {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid #334155;
-      font-size: 0.8rem;
-      color: #94a3b8;
-    }
-    .legend div { margin-bottom: 6px; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>HAY Cafe POS &amp; Ordering System — Algorithm Flowchart</h1>
-    <div class="controls" id="stageButtons"></div>
-  </header>
+```mermaid
+flowchart TD
+    Start(["START: HAY CAFE POS"]) --> Init["Initialize Queue, ActiveList, UndoStack,<br/>Tree, and 3x3 Grid; set g_allocs = 0"]
+    Init --> MenuIO[/"DISPLAY MAIN MENU & READ CHOICE (1-8)"/]
+    MenuIO --> EOFCheck{"EOF REACHED?"}
+    EOFCheck -->|YES| Opt6
+    EOFCheck -->|NO| OptSwitch{"SELECT OPTION"}
 
-  <div class="workspace">
-    <div class="canvas-wrap">
-      <svg id="chart" width="1120" height="720" viewBox="0 0 1120 720"></svg>
-    </div>
-    <aside id="inspector">
-      <div class="badge" id="nodeStage">Stage</div>
-      <h2 id="nodeTitle">Click or hover a node</h2>
-      <p id="nodeDesc">Select any flowchart node to view its algorithmic rule, tie-breaker, or cleanup condition.</p>
-      <div class="legend">
-        <div><strong>Rounded Terminal:</strong> Start / End</div>
-        <div><strong>Rectangle:</strong> Algorithmic Process</div>
-        <div><strong>Diamond:</strong> Decision / Condition</div>
-        <div><strong>Parallelogram:</strong> Input / Output</div>
-      </div>
-    </aside>
-  </div>
+    %% Option 1: Ingest
+    OptSwitch -->|1| IngestID[/"INPUT ORDER ID"/]
+    IngestID --> DupID{"ID UNIQUE IN QUEUE<br/>& ACTIVE LIST?"}
+    DupID -->|NO| DupErr[/"PRINT DUPLICATE ID ERROR"/]
+    DupErr --> MenuIO
+    DupID -->|YES| IngestData[/"INPUT CUSTOMER, ORDER TYPE,<br/>CUSTOMER TYPE, ITEMS & PAYMENT"/]
+    IngestData --> PrioDec{"CUSTOMER TYPE?"}
+    PrioDec -->|PWD| Prio2["Set Priority = 2<br/>Set Discount = 20%"]
+    PrioDec -->|SENIOR CITIZEN| Prio1S["Set Priority = 1<br/>Set Discount = 20%"]
+    PrioDec -->|PREGNANT| Prio1P["Set Priority = 1<br/>Set Discount = 0%"]
+    PrioDec -->|REGULAR| Prio0["Set Priority = 0<br/>Set Discount = 0%"]
+    Prio2 --> CalcTot["Compute Gross, Discount, Net<br/>Set seq = ++g_seq"]
+    Prio1S --> CalcTot
+    Prio1P --> CalcTot
+    Prio0 --> CalcTot
+    CalcTot --> Enqueue["Enqueue to PriorityQueue<br/>(Higher Prio First, Smaller seq First)"]
+    Enqueue --> EnqOut[/"PRINT QUEUED CONFIRMATION"/]
+    EnqOut --> MenuIO
 
-  <script>
-    const STAGES = [
-      { id: "all", label: "All Algorithms" },
-      { id: "priority", label: "Priority & Pricing" },
-      { id: "fulfillment", label: "Fulfillment & Undo" },
-      { id: "sortsearch", label: "Merge Sort & Search" },
-      { id: "cleanup", label: "Export & Cleanup" }
-    ];
+    %% Option 2: Process Next
+    OptSwitch -->|2| QEmpty{"QUEUE EMPTY?"}
+    QEmpty -->|YES| QEmptyOut[/"PRINT EMPTY QUEUE"/]
+    QEmptyOut --> MenuIO
+    QEmpty -->|NO| EmpIn[/"INPUT EMPLOYEE ID"/]
+    EmpIn --> PopQ["Pop Highest-Priority Order<br/>Set employeeId; Add to ActiveList<br/>Increment grid[type][prio]<br/>Push PROCESS to UndoStack"]
+    PopQ --> ProcOut[/"PRINT PROCESSED ORDER"/]
+    ProcOut --> MenuIO
 
-    const NODES = [
-      { id: "n1", shape: "terminal", stage: "all", x: 150, y: 55, w: 150, h: 42,
-        title: "Start System",
-        desc: "Initialize empty queue, active list, undo stack, hierarchy tree, 3x3 matrix, and zero live allocations." },
-      { id: "n2", shape: "io", stage: "all", x: 150, y: 140, w: 210, h: 48,
-        title: "Read Menu Choice (1-8)",
-        desc: "Display options 1-8 and read selection. If end-of-input (EOF) occurs, route directly to exit summary (Option 6)." },
+    %% Option 3: Undo Last
+    OptSwitch -->|3| SEmpty{"UNDO STACK EMPTY?"}
+    SEmpty -->|YES| SEmptyOut[/"PRINT NOTHING TO UNDO"/]
+    SEmptyOut --> MenuIO
+    SEmpty -->|NO| PopS["Pop Top Action from UndoStack"]
+    PopS --> ActDec{"ACTION == PROCESS?"}
+    ActDec -->|YES| UndoP["Remove from ActiveList & Free Node<br/>Decrement grid[type][prio]<br/>Clear employeeId; Re-push to Queue"]
+    ActDec -->|NO| UndoR["Re-add Order to ActiveList<br/>Increment grid[type][prio]"]
+    UndoP --> UndoOut[/"PRINT UNDO RESULT"/]
+    UndoR --> UndoOut
+    UndoOut --> MenuIO
 
-      // Priority & Pricing
-      { id: "n3", shape: "decision", stage: "priority", x: 150, y: 245, w: 190, h: 58,
-        title: "Order ID Unique?",
-        desc: "Verify the requested Order ID is not already present in the incoming queue or active order list." },
-      { id: "n4", shape: "io", stage: "priority", x: 390, y: 245, w: 200, h: 48,
-        title: "Input Order & Customer Info",
-        desc: "Collect customer name, order type (Dine-in, Take-out, Delivery), customer type, unique items/quantities, and payment method." },
-      { id: "n5", shape: "decision", stage: "priority", x: 630, y: 245, w: 180, h: 58,
-        title: "Customer Type?",
-        desc: "Maps customer category to priority level and discount eligibility: PWD (prio 2, 20% off), Senior Citizen (prio 1, 20% off), Pregnant (prio 1, 0% off), Regular (prio 0, 0% off)." },
-      { id: "n6", shape: "process", stage: "priority", x: 870, y: 245, w: 205, h: 52,
-        title: "Compute Totals & Enqueue",
-        desc: "Sum item price * quantity, apply 20% discount only for PWD/Senior, compute net total, assign arrival sequence (seq), and insert ahead of lower priorities or later seq ties." },
+    %% Option 4: Sort & Search
+    OptSwitch -->|4| AEmpty{"ACTIVE LIST EMPTY?"}
+    AEmpty -->|YES| AEmptyOut[/"PRINT NO ACTIVE ORDERS"/]
+    AEmptyOut --> MenuIO
+    AEmpty -->|NO| SortStep["Copy Active Node Pointers<br/>Merge Sort by Order ID<br/>Count Comparisons & Moves"]
+    SortStep --> SortedOut[/"DISPLAY SORTED ORDERS & COUNTERS"/]
+    SortedOut --> SearchIn[/"INPUT TARGET ID (0 = SKIP)"/]
+    SearchIn --> WantBS{"TARGET != 0?"}
+    WantBS -->|NO| FreeArr["Free Temp Pointer Arrays"]
+    WantBS -->|YES| BinSearch["Binary Search Sorted Array<br/>Update lo / mid / hi & Count Steps"]
+    BinSearch --> BSOut[/"DISPLAY SEARCH RESULT"/]
+    BSOut --> FreeArr
+    FreeArr --> MenuIO
 
-      // Fulfillment & Undo
-      { id: "n7", shape: "process", stage: "fulfillment", x: 150, y: 385, w: 210, h: 52,
-        title: "Process Next Order (Opt 2)",
-        desc: "If queue is non-empty, pop highest-priority / earliest-seq order, assign employee ID, append to active list, increment [order_type][priority] grid cell, and push PROCESS to undo stack." },
-      { id: "n8", shape: "process", stage: "fulfillment", x: 410, y: 385, w: 205, h: 52,
-        title: "Remove Active Order (Opt 8)",
-        desc: "Locate order ID in active list, unlink and free its node, decrement [order_type][priority] grid cell, and push REMOVE to undo stack." },
-      { id: "n9", shape: "decision", stage: "fulfillment", x: 665, y: 385, w: 185, h: 58,
-        title: "Undo Action Type?",
-        desc: "Pop top undo entry: PROCESS removes from active list, decrements grid, clears employee ID, and re-inserts into queue preserving original priority & seq; REMOVE restores to active list and increments grid." },
+    %% Option 5: Hierarchy
+    OptSwitch -->|5| Trav["Run Pre-order, In-order,<br/>and Post-order Traversals"]
+    Trav --> TravOut[/"DISPLAY HIERARCHY TRAVERSALS"/]
+    TravOut --> MenuIO
 
-      // Merge Sort & Search
-      { id: "n10", shape: "process", stage: "sortsearch", x: 150, y: 520, w: 215, h: 52,
-        title: "Merge Sort Active IDs (Opt 4)",
-        desc: "If active list is non-empty, copy active node pointers to temporary arrays, recursively split and merge by order ID in O(n log n), and record comparisons and element moves." },
-      { id: "n11", shape: "decision", stage: "sortsearch", x: 425, y: 520, w: 185, h: 58,
-        title: "Search Target Order ID?",
-        desc: "If target ID is non-zero, run binary search on the sorted range: compare midpoint, halve low/high bounds each step until found or low > high." },
-      { id: "n12", shape: "process", stage: "sortsearch", x: 675, y: 520, w: 205, h: 52,
-        title: "Free Temp Sort Arrays",
-        desc: "Release temporary pointer and merge working arrays before returning to the main menu." },
+    %% Option 7: View All
+    OptSwitch -->|7| ViewOut[/"DISPLAY QUEUE & ACTIVE ORDERS"/]
+    ViewOut --> MenuIO
 
-      // Export & Cleanup
-      { id: "n13", shape: "process", stage: "cleanup", x: 150, y: 645, w: 215, h: 52,
-        title: "Dashboard & SQL Export (Opt 6)",
-        desc: "Compute 3x3 matrix totals, queue/active counts, net sales, discounts, and pregnant order count; export menu and active orders to SQL file." },
-      { id: "n14", shape: "decision", stage: "cleanup", x: 430, y: 645, w: 195, h: 58,
-        title: "Live Allocations == 0?",
-        desc: "Free queue, active list, undo stack, and hierarchy tree (post-order), then verify that live dynamic allocations equal zero." },
-      { id: "n15", shape: "terminal", stage: "cleanup", x: 700, y: 645, w: 160, h: 42,
-        title: "End Program",
-        desc: "Exit cleanly after reporting zero memory leaks or leak detection status." }
-    ];
+    %% Option 8: Remove Active
+    OptSwitch -->|8| RemIn[/"INPUT ORDER ID TO REMOVE"/]
+    RemIn --> RemFound{"ORDER FOUND IN<br/>ACTIVE LIST?"}
+    RemFound -->|NO| RemErr[/"PRINT NOT FOUND"/]
+    RemErr --> MenuIO
+    RemFound -->|YES| RemStep["Unlink & Free Node from ActiveList<br/>Decrement grid[type][prio]<br/>Push REMOVE to UndoStack"]
+    RemStep --> RemOut[/"PRINT REMOVED CONFIRMATION"/]
+    RemOut --> MenuIO
 
-    const EDGES = [
-      ["n1", "n2", ""],
-      ["n2", "n3", "Opt 1"],
-      ["n3", "n4", "Yes"],
-      ["n4", "n5", ""],
-      ["n5", "n6", "Prio/Disc"],
-      ["n2", "n7", "Opt
+    %% Option 6: Dashboard & Clean Exit
+    OptSwitch -->|6| Opt6["Print 3x3 Grid & Sales Summary<br/>Export Active Orders to hay_cafe_export.sql"]
+    Opt6 --> Cleanup["Delete Queue, ActiveList, UndoStack<br/>Post-order Destroy Tree"]
+    Cleanup --> LeakDec{"g_allocs == 0?"}
+    LeakDec -->|YES| LeakOK[/"PRINT ZERO MEMORY LEAKS"/]
+    LeakDec -->|NO| LeakBad[/"PRINT LEAK DETECTED"/]
+    LeakOK --> End(["END"])
+    LeakBad --> End
+```
