@@ -1,59 +1,89 @@
 ```mermaid
 flowchart TD
-    Start(["Start System"]) --> Loop{"Read Menu Choice 1-8<br/>(or End-of-File -> 6)"}
+    Start(["START: HAY CAFE POS"]) --> Init["Initialize Queue, ActiveList, UndoStack,<br/>Tree, and 3x3 Grid; set g_allocs = 0"]
+    Init --> MenuIO[/"DISPLAY MAIN MENU & READ CHOICE (1-8)"/]
+    MenuIO --> EOFCheck{"EOF REACHED?"}
+    EOFCheck -->|YES| Opt6
+    EOFCheck -->|NO| OptSwitch{"SELECT OPTION"}
 
-    Loop -->|"1: Ingest Order"| CheckID{"Order ID Unique<br/>in Queue & Active?"}
-    CheckID -->|No| RejectID["Reject Duplicate ID"]
-    CheckID -->|Yes| Collect["Collect Customer, Order Type,<br/>Customer Type, Unique Items & Qty,<br/>and Payment Method"]
-    Collect --> PrioRule{"Customer Type?"}
-    PrioRule -->|PWD| L2["Priority = 2 (Highest)<br/>Discount = 20%"]
-    PrioRule -->|Senior Citizen| L1S["Priority = 1 (Priority Lane)<br/>Discount = 20%"]
-    PrioRule -->|Pregnant| L1P["Priority = 1 (Priority Lane)<br/>Discount = 0%"]
-    PrioRule -->|Regular| L0["Priority = 0 (Standard Lane)<br/>Discount = 0%"]
-    L2 --> Calc["Compute Gross, Discount, Net<br/>Assign Arrival Sequence (seq++)"]
-    L1S --> Calc
-    L1P --> Calc
-    L0 --> Calc
-    Calc --> Enqueue["Insert into Priority Queue:<br/>Higher Priority First;<br/>Equal Priority -> Smaller seq First"]
+    %% Option 1: Ingest
+    OptSwitch -->|1| IngestID[/"INPUT ORDER ID"/]
+    IngestID --> DupID{"ID UNIQUE IN QUEUE<br/>& ACTIVE LIST?"}
+    DupID -->|NO| DupErr[/"PRINT DUPLICATE ID ERROR"/]
+    DupErr --> MenuIO
+    DupID -->|YES| IngestData[/"INPUT CUSTOMER, ORDER TYPE,<br/>CUSTOMER TYPE, ITEMS & PAYMENT"/]
+    IngestData --> PrioDec{"CUSTOMER TYPE?"}
+    PrioDec -->|PWD| Prio2["Set Priority = 2<br/>Set Discount = 20%"]
+    PrioDec -->|SENIOR CITIZEN| Prio1S["Set Priority = 1<br/>Set Discount = 20%"]
+    PrioDec -->|PREGNANT| Prio1P["Set Priority = 1<br/>Set Discount = 0%"]
+    PrioDec -->|REGULAR| Prio0["Set Priority = 0<br/>Set Discount = 0%"]
+    Prio2 --> CalcTot["Compute Gross, Discount, Net<br/>Set seq = ++g_seq"]
+    Prio1S --> CalcTot
+    Prio1P --> CalcTot
+    Prio0 --> CalcTot
+    CalcTot --> Enqueue["Enqueue to PriorityQueue<br/>(Higher Prio First, Smaller seq First)"]
+    Enqueue --> EnqOut[/"PRINT QUEUED CONFIRMATION"/]
+    EnqOut --> MenuIO
 
-    Loop -->|"2: Process Next"| QEmpty{"Incoming Queue<br/>Empty?"}
-    QEmpty -->|Yes| NoQ["Report Empty Queue"]
-    QEmpty -->|No| Dequeue["Pop Front Order, Assign Employee,<br/>Append to Active List,<br/>Increment [Order Type][Priority] Grid,<br/>Push PROCESS to Undo Stack"]
+    %% Option 2: Process Next
+    OptSwitch -->|2| QEmpty{"QUEUE EMPTY?"}
+    QEmpty -->|YES| QEmptyOut[/"PRINT EMPTY QUEUE"/]
+    QEmptyOut --> MenuIO
+    QEmpty -->|NO| EmpIn[/"INPUT EMPLOYEE ID"/]
+    EmpIn --> PopQ["Pop Highest-Priority Order<br/>Set employeeId; Add to ActiveList<br/>Increment grid[type][prio]<br/>Push PROCESS to UndoStack"]
+    PopQ --> ProcOut[/"PRINT PROCESSED ORDER"/]
+    ProcOut --> MenuIO
 
-    Loop -->|"3: Undo Last"| SEmpty{"Undo Stack<br/>Empty?"}
-    SEmpty -->|Yes| NoS["Report Nothing to Undo"]
-    SEmpty -->|No| UndoType{"Last Action<br/>Type?"}
-    UndoType -->|PROCESS| RevProc["Remove from Active List & Free Node,<br/>Decrement Grid, Clear Employee,<br/>Re-insert into Queue Keeping Priority & seq"]
-    UndoType -->|REMOVE| RevRem["Restore Order to Active List,<br/>Increment Grid"]
+    %% Option 3: Undo Last
+    OptSwitch -->|3| SEmpty{"UNDO STACK EMPTY?"}
+    SEmpty -->|YES| SEmptyOut[/"PRINT NOTHING TO UNDO"/]
+    SEmptyOut --> MenuIO
+    SEmpty -->|NO| PopS["Pop Top Action from UndoStack"]
+    PopS --> ActDec{"ACTION == PROCESS?"}
+    ActDec -->|YES| UndoP["Remove from ActiveList & Free Node<br/>Decrement grid[type][prio]<br/>Clear employeeId; Re-push to Queue"]
+    ActDec -->|NO| UndoR["Re-add Order to ActiveList<br/>Increment grid[type][prio]"]
+    UndoP --> UndoOut[/"PRINT UNDO RESULT"/]
+    UndoR --> UndoOut
+    UndoOut --> MenuIO
 
-    Loop -->|"4: Sort & Search"| AEmpty{"Active List<br/>Empty?"}
-    AEmpty -->|Yes| NoA["Report No Active Orders"]
-    AEmpty -->|No| SortAlg["Copy Active Pointers to Temp Arrays,<br/>Merge Sort by Order ID (Count Moves/Cmps)"]
-    SortAlg --> WantSearch{"Search Target<br/>Order ID?"}
-    WantSearch -->|Yes| BinSearch["Binary Search Sorted Range:<br/>Compare Midpoint, Halve Low/High<br/>Until Found or Low > High"]
-    WantSearch -->|No| FreeSort["Free Temp Arrays"]
-    BinSearch --> FreeSort
+    %% Option 4: Sort & Search
+    OptSwitch -->|4| AEmpty{"ACTIVE LIST EMPTY?"}
+    AEmpty -->|YES| AEmptyOut[/"PRINT NO ACTIVE ORDERS"/]
+    AEmptyOut --> MenuIO
+    AEmpty -->|NO| SortStep["Copy Active Node Pointers<br/>Merge Sort by Order ID<br/>Count Comparisons & Moves"]
+    SortStep --> SortedOut[/"DISPLAY SORTED ORDERS & COUNTERS"/]
+    SortedOut --> SearchIn[/"INPUT TARGET ID (0 = SKIP)"/]
+    SearchIn --> WantBS{"TARGET != 0?"}
+    WantBS -->|NO| FreeArr["Free Temp Pointer Arrays"]
+    WantBS -->|YES| BinSearch["Binary Search Sorted Array<br/>Update lo / mid / hi & Count Steps"]
+    BinSearch --> BSOut[/"DISPLAY SEARCH RESULT"/]
+    BSOut --> FreeArr
+    FreeArr --> MenuIO
 
-    Loop -->|"5: Hierarchy"| Trav["Traverse Cafe Tree:<br/>Pre-order, In-order, Post-order"]
-    Loop -->|"7: View All"| Disp["Display Queue & Active Orders"]
-    Loop -->|"8: Remove Active"| RemOrder["Unlink Order by ID from Active List,<br/>Decrement Grid, Push REMOVE to Undo Stack"]
+    %% Option 5: Hierarchy
+    OptSwitch -->|5| Trav["Run Pre-order, In-order,<br/>and Post-order Traversals"]
+    Trav --> TravOut[/"DISPLAY HIERARCHY TRAVERSALS"/]
+    TravOut --> MenuIO
 
-    RejectID --> Loop
-    Enqueue --> Loop
-    NoQ --> Loop
-    Dequeue --> Loop
-    NoS --> Loop
-    RevProc --> Loop
-    RevRem --> Loop
-    NoA --> Loop
-    FreeSort --> Loop
-    Trav --> Loop
-    Disp --> Loop
-    RemOrder --> Loop
+    %% Option 7: View All
+    OptSwitch -->|7| ViewOut[/"DISPLAY QUEUE & ACTIVE ORDERS"/]
+    ViewOut --> MenuIO
 
-    Loop -->|"6: Dashboard & Exit / EOF"| DashSQL["Print 3x3 Grid & Sales Summary,<br/>Export Active Orders to SQL File"]
-    DashSQL --> Teardown["Free All Queue, Active, Stack & Tree Nodes<br/>(Post-order for Tree)"]
-    Teardown --> LeakCheck{"Live Allocations<br/>Equal Zero?"}
-    LeakCheck -->|Yes| ExitClean(["Exit: Zero Memory Leaks"])
-    LeakCheck -->|No| ExitLeak(["Exit: Memory Leak Detected"])
+    %% Option 8: Remove Active
+    OptSwitch -->|8| RemIn[/"INPUT ORDER ID TO REMOVE"/]
+    RemIn --> RemFound{"ORDER FOUND IN<br/>ACTIVE LIST?"}
+    RemFound -->|NO| RemErr[/"PRINT NOT FOUND"/]
+    RemErr --> MenuIO
+    RemFound -->|YES| RemStep["Unlink & Free Node from ActiveList<br/>Decrement grid[type][prio]<br/>Push REMOVE to UndoStack"]
+    RemStep --> RemOut[/"PRINT REMOVED CONFIRMATION"/]
+    RemOut --> MenuIO
+
+    %% Option 6: Dashboard & Clean Exit
+    OptSwitch -->|6| Opt6["Print 3x3 Grid & Sales Summary<br/>Export Active Orders to hay_cafe_export.sql"]
+    Opt6 --> Cleanup["Delete Queue, ActiveList, UndoStack<br/>Post-order Destroy Tree"]
+    Cleanup --> LeakDec{"g_allocs == 0?"}
+    LeakDec -->|YES| LeakOK[/"PRINT ZERO MEMORY LEAKS"/]
+    LeakDec -->|NO| LeakBad[/"PRINT LEAK DETECTED"/]
+    LeakOK --> End(["END"])
+    LeakBad --> End
 ```
