@@ -1,89 +1,82 @@
 ```mermaid
 flowchart TD
-    Start(["START: HAY CAFE POS"]) --> Init["Initialize Queue, ActiveList, UndoStack,<br/>Tree, and 3x3 Grid; set g_allocs = 0"]
-    Init --> MenuIO[/"DISPLAY MAIN MENU & READ CHOICE (1-8)"/]
-    MenuIO --> EOFCheck{"EOF REACHED?"}
-    EOFCheck -->|YES| Opt6
-    EOFCheck -->|NO| OptSwitch{"SELECT OPTION"}
+    Start(["START"]) --> Init["Initialize priority queue, active list,<br/>undo stack, hierarchy tree, and 3x3 grid;<br/>set live allocations = 0"]
+    Init --> ReadMenu[/"DISPLAY MAIN MENU & READ CHOICE (1-8)"/]
+    ReadMenu --> EOFCheck{"END OF INPUT<br/>REACHED?"}
+    EOFCheck -->|YES| ExitSummary
+    EOFCheck -->|NO| ChoiceBranch{"WHICH OPTION<br/>SELECTED?"}
 
-    %% Option 1: Ingest
-    OptSwitch -->|1| IngestID[/"INPUT ORDER ID"/]
-    IngestID --> DupID{"ID UNIQUE IN QUEUE<br/>& ACTIVE LIST?"}
-    DupID -->|NO| DupErr[/"PRINT DUPLICATE ID ERROR"/]
-    DupErr --> MenuIO
-    DupID -->|YES| IngestData[/"INPUT CUSTOMER, ORDER TYPE,<br/>CUSTOMER TYPE, ITEMS & PAYMENT"/]
-    IngestData --> PrioDec{"CUSTOMER TYPE?"}
-    PrioDec -->|PWD| Prio2["Set Priority = 2<br/>Set Discount = 20%"]
-    PrioDec -->|SENIOR CITIZEN| Prio1S["Set Priority = 1<br/>Set Discount = 20%"]
-    PrioDec -->|PREGNANT| Prio1P["Set Priority = 1<br/>Set Discount = 0%"]
-    PrioDec -->|REGULAR| Prio0["Set Priority = 0<br/>Set Discount = 0%"]
-    Prio2 --> CalcTot["Compute Gross, Discount, Net<br/>Set seq = ++g_seq"]
-    Prio1S --> CalcTot
-    Prio1P --> CalcTot
-    Prio0 --> CalcTot
-    CalcTot --> Enqueue["Enqueue to PriorityQueue<br/>(Higher Prio First, Smaller seq First)"]
-    Enqueue --> EnqOut[/"PRINT QUEUED CONFIRMATION"/]
-    EnqOut --> MenuIO
+    %% 1. Ingest New Order
+    ChoiceBranch -->|1| IngestID[/"INPUT ORDER ID"/]
+    IngestID --> UniqueID{"ORDER ID UNIQUE IN<br/>QUEUE & ACTIVE LIST?"}
+    UniqueID -->|NO| DupMsg[/"DISPLAY DUPLICATE ORDER ID ERROR"/]
+    DupMsg --> ReadMenu
+    UniqueID -->|YES| IngestDetails[/"INPUT CUSTOMER NAME, ORDER TYPE,<br/>CUSTOMER TYPE, ITEMS & PAYMENT METHOD"/]
+    IngestDetails --> CustBranch{"CUSTOMER TYPE?"}
+    CustBranch -->|PWD| RulePWD["Set Priority = 2 (Highest)<br/>Set Discount = 20% (Verify ID)"]
+    CustBranch -->|SENIOR CITIZEN| RuleSenior["Set Priority = 1 (Priority Lane)<br/>Set Discount = 20% (Verify ID)"]
+    CustBranch -->|PREGNANT| RulePreg["Set Priority = 1 (Priority Lane)<br/>Set Discount = 0%"]
+    CustBranch -->|REGULAR| RuleReg["Set Priority = 0 (Standard Lane)<br/>Set Discount = 0%"]
+    RulePWD --> CalcOrder["Sum item quantities * unit prices;<br/>apply discount to get net total;<br/>assign arrival sequence (seq)"]
+    RuleSenior --> CalcOrder
+    RulePreg --> CalcOrder
+    RuleReg --> CalcOrder
+    CalcOrder --> EnqueueOrder["Insert into priority queue:<br/>higher priority first;<br/>equal priority -> smaller seq first"]
+    EnqueueOrder --> EnqueueMsg[/"DISPLAY QUEUED ORDER & PRIORITY LANE"/]
+    EnqueueMsg --> ReadMenu
 
-    %% Option 2: Process Next
-    OptSwitch -->|2| QEmpty{"QUEUE EMPTY?"}
-    QEmpty -->|YES| QEmptyOut[/"PRINT EMPTY QUEUE"/]
-    QEmptyOut --> MenuIO
-    QEmpty -->|NO| EmpIn[/"INPUT EMPLOYEE ID"/]
-    EmpIn --> PopQ["Pop Highest-Priority Order<br/>Set employeeId; Add to ActiveList<br/>Increment grid[type][prio]<br/>Push PROCESS to UndoStack"]
-    PopQ --> ProcOut[/"PRINT PROCESSED ORDER"/]
-    ProcOut --> MenuIO
+    %% 2. Process Next Order
+    ChoiceBranch -->|2| QueueEmpty{"INCOMING QUEUE<br/>EMPTY?"}
+    QueueEmpty -->|YES| QueueEmptyMsg[/"DISPLAY EMPTY QUEUE MESSAGE"/]
+    QueueEmptyMsg --> ReadMenu
+    QueueEmpty -->|NO| EmpInput[/"INPUT PROCESSING EMPLOYEE ID"/]
+    EmpInput --> ProcessOrder["Dequeue front order; record employee ID;<br/>append to active list; increment<br/>grid[order_type][priority]; push PROCESS to undo stack"]
+    ProcessOrder --> ProcessMsg[/"DISPLAY PROCESSED ORDER"/]
+    ProcessMsg --> ReadMenu
 
-    %% Option 3: Undo Last
-    OptSwitch -->|3| SEmpty{"UNDO STACK EMPTY?"}
-    SEmpty -->|YES| SEmptyOut[/"PRINT NOTHING TO UNDO"/]
-    SEmptyOut --> MenuIO
-    SEmpty -->|NO| PopS["Pop Top Action from UndoStack"]
-    PopS --> ActDec{"ACTION == PROCESS?"}
-    ActDec -->|YES| UndoP["Remove from ActiveList & Free Node<br/>Decrement grid[type][prio]<br/>Clear employeeId; Re-push to Queue"]
-    ActDec -->|NO| UndoR["Re-add Order to ActiveList<br/>Increment grid[type][prio]"]
-    UndoP --> UndoOut[/"PRINT UNDO RESULT"/]
-    UndoR --> UndoOut
-    UndoOut --> MenuIO
+    %% 3. Undo Last Action
+    ChoiceBranch -->|3| StackEmpty{"UNDO STACK<br/>EMPTY?"}
+    StackEmpty -->|YES| StackEmptyMsg[/"DISPLAY NOTHING TO UNDO"/]
+    StackEmptyMsg --> ReadMenu
+    StackEmpty -->|NO| PopUndo["Pop latest action from undo stack"]
+    PopUndo --> UndoKind{"LAST ACTION<br/>WAS PROCESS?"}
+    UndoKind -->|YES| RevertProcess["Remove order from active list & free node;<br/>decrement grid[order_type][priority];<br/>clear employee ID; re-insert into queue<br/>preserving original priority & seq"]
+    UndoKind -->|NO| RevertRemove["Restore order to active list;<br/>increment grid[order_type][priority]"]
+    RevertProcess --> UndoMsg[/"DISPLAY UNDO CONFIRMATION"/]
+    RevertRemove --> UndoMsg
+    UndoMsg --> ReadMenu
 
-    %% Option 4: Sort & Search
-    OptSwitch -->|4| AEmpty{"ACTIVE LIST EMPTY?"}
-    AEmpty -->|YES| AEmptyOut[/"PRINT NO ACTIVE ORDERS"/]
-    AEmptyOut --> MenuIO
-    AEmpty -->|NO| SortStep["Copy Active Node Pointers<br/>Merge Sort by Order ID<br/>Count Comparisons & Moves"]
-    SortStep --> SortedOut[/"DISPLAY SORTED ORDERS & COUNTERS"/]
-    SortedOut --> SearchIn[/"INPUT TARGET ID (0 = SKIP)"/]
-    SearchIn --> WantBS{"TARGET != 0?"}
-    WantBS -->|NO| FreeArr["Free Temp Pointer Arrays"]
-    WantBS -->|YES| BinSearch["Binary Search Sorted Array<br/>Update lo / mid / hi & Count Steps"]
-    BinSearch --> BSOut[/"DISPLAY SEARCH RESULT"/]
-    BSOut --> FreeArr
-    FreeArr --> MenuIO
+    %% 4. Sort & Search Records
+    ChoiceBranch -->|4| ActiveEmpty{"ACTIVE LIST<br/>EMPTY?"}
+    ActiveEmpty -->|YES| ActiveEmptyMsg[/"DISPLAY NO ACTIVE ORDERS"/]
+    ActiveEmptyMsg --> ReadMenu
+    ActiveEmpty -->|NO| SortOrders["Copy active order references to temp arrays;<br/>run merge sort by order ID;<br/>tally comparisons & element moves"]
+    SortOrders --> SortMsg[/"DISPLAY SORTED ORDERS, COMPARISONS & MOVES"/]
+    SortMsg --> TargetInput[/"INPUT TARGET ORDER ID (0 = SKIP)"/]
+    TargetInput --> RunSearch{"TARGET ID<br/>!= 0?"}
+    RunSearch -->|NO| FreeTemp["Free temporary arrays"]
+    RunSearch -->|YES| BinSearch["Binary search sorted range by order ID:<br/>check midpoint, narrow low/high,<br/>count search steps"]
+    BinSearch --> SearchMsg[/"DISPLAY SEARCH RESULT & STEP COUNT"/]
+    SearchMsg --> FreeTemp
+    FreeTemp --> ReadMenu
 
-    %% Option 5: Hierarchy
-    OptSwitch -->|5| Trav["Run Pre-order, In-order,<br/>and Post-order Traversals"]
-    Trav --> TravOut[/"DISPLAY HIERARCHY TRAVERSALS"/]
-    TravOut --> MenuIO
+    %% 5. View Organizational Hierarchy
+    ChoiceBranch -->|5| RunTraversals["Traverse cafe hierarchy tree:<br/>pre-order, in-order, and post-order"]
+    RunTraversals --> TravMsg[/"DISPLAY PRE-ORDER, IN-ORDER & POST-ORDER"/]
+    TravMsg --> ReadMenu
 
-    %% Option 7: View All
-    OptSwitch -->|7| ViewOut[/"DISPLAY QUEUE & ACTIVE ORDERS"/]
-    ViewOut --> MenuIO
+    %% 7. View Queue & Active Orders
+    ChoiceBranch -->|7| ViewLists[/"DISPLAY INCOMING QUEUE & ACTIVE ORDERS"/]
+    ViewLists --> ReadMenu
 
-    %% Option 8: Remove Active
-    OptSwitch -->|8| RemIn[/"INPUT ORDER ID TO REMOVE"/]
-    RemIn --> RemFound{"ORDER FOUND IN<br/>ACTIVE LIST?"}
-    RemFound -->|NO| RemErr[/"PRINT NOT FOUND"/]
-    RemErr --> MenuIO
-    RemFound -->|YES| RemStep["Unlink & Free Node from ActiveList<br/>Decrement grid[type][prio]<br/>Push REMOVE to UndoStack"]
-    RemStep --> RemOut[/"PRINT REMOVED CONFIRMATION"/]
-    RemOut --> MenuIO
+    %% 8. Complete / Remove an Active Order
+    ChoiceBranch -->|8| RemInput[/"INPUT ORDER ID TO REMOVE"/]
+    RemInput --> FoundActive{"ORDER ID IN<br/>ACTIVE LIST?"}
+    FoundActive -->|NO| NotFoundMsg[/"DISPLAY ORDER NOT FOUND"/]
+    NotFoundMsg --> ReadMenu
+    FoundActive -->|YES| RemoveActive["Unlink & free order from active list;<br/>decrement grid[order_type][priority];<br/>push REMOVE to undo stack"]
+    RemoveActive --> RemMsg[/"DISPLAY REMOVED ORDER CONFIRMATION"/]
+    RemMsg --> ReadMenu
 
-    %% Option 6: Dashboard & Clean Exit
-    OptSwitch -->|6| Opt6["Print 3x3 Grid & Sales Summary<br/>Export Active Orders to hay_cafe_export.sql"]
-    Opt6 --> Cleanup["Delete Queue, ActiveList, UndoStack<br/>Post-order Destroy Tree"]
-    Cleanup --> LeakDec{"g_allocs == 0?"}
-    LeakDec -->|YES| LeakOK[/"PRINT ZERO MEMORY LEAKS"/]
-    LeakDec -->|NO| LeakBad[/"PRINT LEAK DETECTED"/]
-    LeakOK --> End(["END"])
-    LeakBad --> End
-```
+    %% 6. Executive Dashboard & Clean Exit
+    ChoiceBranch -->|6| ExitSummary["Compute
