@@ -1,89 +1,70 @@
-```mermaid
-flowchart TD
-    Start(["START: HAY CAFE POS"]) --> Init["Initialize Queue, ActiveList, UndoStack,<br/>Tree, and 3x3 Grid; set g_allocs = 0"]
-    Init --> MenuIO[/"DISPLAY MAIN MENU & READ CHOICE (1-8)"/]
-    MenuIO --> EOFCheck{"EOF REACHED?"}
-    EOFCheck -->|YES| Opt6
-    EOFCheck -->|NO| OptSwitch{"SELECT OPTION"}
-
-    %% Option 1: Ingest
-    OptSwitch -->|1| IngestID[/"INPUT ORDER ID"/]
-    IngestID --> DupID{"ID UNIQUE IN QUEUE<br/>& ACTIVE LIST?"}
-    DupID -->|NO| DupErr[/"PRINT DUPLICATE ID ERROR"/]
-    DupErr --> MenuIO
-    DupID -->|YES| IngestData[/"INPUT CUSTOMER, ORDER TYPE,<br/>CUSTOMER TYPE, ITEMS & PAYMENT"/]
-    IngestData --> PrioDec{"CUSTOMER TYPE?"}
-    PrioDec -->|PWD| Prio2["Set Priority = 2<br/>Set Discount = 20%"]
-    PrioDec -->|SENIOR CITIZEN| Prio1S["Set Priority = 1<br/>Set Discount = 20%"]
-    PrioDec -->|PREGNANT| Prio1P["Set Priority = 1<br/>Set Discount = 0%"]
-    PrioDec -->|REGULAR| Prio0["Set Priority = 0<br/>Set Discount = 0%"]
-    Prio2 --> CalcTot["Compute Gross, Discount, Net<br/>Set seq = ++g_seq"]
-    Prio1S --> CalcTot
-    Prio1P --> CalcTot
-    Prio0 --> CalcTot
-    CalcTot --> Enqueue["Enqueue to PriorityQueue<br/>(Higher Prio First, Smaller seq First)"]
-    Enqueue --> EnqOut[/"PRINT QUEUED CONFIRMATION"/]
-    EnqOut --> MenuIO
-
-    %% Option 2: Process Next
-    OptSwitch -->|2| QEmpty{"QUEUE EMPTY?"}
-    QEmpty -->|YES| QEmptyOut[/"PRINT EMPTY QUEUE"/]
-    QEmptyOut --> MenuIO
-    QEmpty -->|NO| EmpIn[/"INPUT EMPLOYEE ID"/]
-    EmpIn --> PopQ["Pop Highest-Priority Order<br/>Set employeeId; Add to ActiveList<br/>Increment grid[type][prio]<br/>Push PROCESS to UndoStack"]
-    PopQ --> ProcOut[/"PRINT PROCESSED ORDER"/]
-    ProcOut --> MenuIO
-
-    %% Option 3: Undo Last
-    OptSwitch -->|3| SEmpty{"UNDO STACK EMPTY?"}
-    SEmpty -->|YES| SEmptyOut[/"PRINT NOTHING TO UNDO"/]
-    SEmptyOut --> MenuIO
-    SEmpty -->|NO| PopS["Pop Top Action from UndoStack"]
-    PopS --> ActDec{"ACTION == PROCESS?"}
-    ActDec -->|YES| UndoP["Remove from ActiveList & Free Node<br/>Decrement grid[type][prio]<br/>Clear employeeId; Re-push to Queue"]
-    ActDec -->|NO| UndoR["Re-add Order to ActiveList<br/>Increment grid[type][prio]"]
-    UndoP --> UndoOut[/"PRINT UNDO RESULT"/]
-    UndoR --> UndoOut
-    UndoOut --> MenuIO
-
-    %% Option 4: Sort & Search
-    OptSwitch -->|4| AEmpty{"ACTIVE LIST EMPTY?"}
-    AEmpty -->|YES| AEmptyOut[/"PRINT NO ACTIVE ORDERS"/]
-    AEmptyOut --> MenuIO
-    AEmpty -->|NO| SortStep["Copy Active Node Pointers<br/>Merge Sort by Order ID<br/>Count Comparisons & Moves"]
-    SortStep --> SortedOut[/"DISPLAY SORTED ORDERS & COUNTERS"/]
-    SortedOut --> SearchIn[/"INPUT TARGET ID (0 = SKIP)"/]
-    SearchIn --> WantBS{"TARGET != 0?"}
-    WantBS -->|NO| FreeArr["Free Temp Pointer Arrays"]
-    WantBS -->|YES| BinSearch["Binary Search Sorted Array<br/>Update lo / mid / hi & Count Steps"]
-    BinSearch --> BSOut[/"DISPLAY SEARCH RESULT"/]
-    BSOut --> FreeArr
-    FreeArr --> MenuIO
-
-    %% Option 5: Hierarchy
-    OptSwitch -->|5| Trav["Run Pre-order, In-order,<br/>and Post-order Traversals"]
-    Trav --> TravOut[/"DISPLAY HIERARCHY TRAVERSALS"/]
-    TravOut --> MenuIO
-
-    %% Option 7: View All
-    OptSwitch -->|7| ViewOut[/"DISPLAY QUEUE & ACTIVE ORDERS"/]
-    ViewOut --> MenuIO
-
-    %% Option 8: Remove Active
-    OptSwitch -->|8| RemIn[/"INPUT ORDER ID TO REMOVE"/]
-    RemIn --> RemFound{"ORDER FOUND IN<br/>ACTIVE LIST?"}
-    RemFound -->|NO| RemErr[/"PRINT NOT FOUND"/]
-    RemErr --> MenuIO
-    RemFound -->|YES| RemStep["Unlink & Free Node from ActiveList<br/>Decrement grid[type][prio]<br/>Push REMOVE to UndoStack"]
-    RemStep --> RemOut[/"PRINT REMOVED CONFIRMATION"/]
-    RemOut --> MenuIO
-
-    %% Option 6: Dashboard & Clean Exit
-    OptSwitch -->|6| Opt6["Print 3x3 Grid & Sales Summary<br/>Export Active Orders to hay_cafe_export.sql"]
-    Opt6 --> Cleanup["Delete Queue, ActiveList, UndoStack<br/>Post-order Destroy Tree"]
-    Cleanup --> LeakDec{"g_allocs == 0?"}
-    LeakDec -->|YES| LeakOK[/"PRINT ZERO MEMORY LEAKS"/]
-    LeakDec -->|NO| LeakBad[/"PRINT LEAK DETECTED"/]
-    LeakOK --> End(["END"])
-    LeakBad --> End
-```
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HAY Cafe POS — Summary Flowchart</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 1.25rem;
+      color: #f8fafc;
+    }
+    .flow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .box {
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    .box strong {
+      color: #38bdf8;
+    }
+    .arrow {
+      font-size: 1.1rem;
+      color: #94a3b8;
+      margin: 6px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>HAY Cafe POS &amp; Ordering System — Summary Flowchart</h1>
+  <div class="flow">
+    <div class="box">
+      <strong>1. Start &amp; Menu Loop:</strong> Initialize structures and 3x3 grid, then loop over options 1–8 (or exit on end-of-input).
+    </div>
+    <div class="arrow">↓</div>
+    <div class="box">
+      <strong>2. Priority &amp; Discount (Ingest):</strong> Check unique order ID, assign priority (PWD = 2, Senior / Pregnant = 1, Regular = 0) with arrival sequence (seq) FIFO tie-breaking, apply 20% discount only to PWD and Senior Citizen, and enqueue.
+    </div>
+    <div class="arrow">↓</div>
+    <div class="box">
+      <strong>3. Fulfillment, Removal &amp; Undo:</strong> Move orders between priority queue and active list, update 3x3 grid, and reverse PROCESS or REMOVE actions via undo stack.
+    </div>
+    <div class="arrow">↓</div>
+    <div class="box">
+      <strong>4. Sort, Search &amp; Tree:</strong> Run merge sort and optional binary search on active order IDs using temporary arrays, and traverse cafe hierarchy tree.
+    </div>
+    <div class="arrow">↓</div>
+    <div class="box">
+      <strong>5. Dashboard, SQL Export &amp; Cleanup:</strong> Print totals/matrix, write active orders to SQL, free all dynamically allocated nodes and trees, and verify live allocations equal zero.
+    </div>
+  </div>
+</body>
+</html>
